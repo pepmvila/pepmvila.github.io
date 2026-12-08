@@ -18,6 +18,9 @@ button:enabled:hover{filter:brightness(1.2)}button:focus-visible,summary:focus-v
 .primary{background:var(--gold);color:#241b0b;border-color:var(--gold);font-weight:bold}
 .big{font-size:1.08rem;padding:11px 20px}
 [hidden]{display:none!important}
+body.locked main{visibility:hidden}
+#levels button small{display:block;font-size:.72rem;font-weight:normal;opacity:.85}
+.record-note{font-weight:bold;color:var(--gold);font-size:1.1rem}
 
 /* Robots */
 .opponents{grid-area:rivals;display:grid;grid-template-columns:auto minmax(110px,1fr) auto;gap:clamp(8px,2vw,24px);align-items:end;padding:0 4px}
@@ -171,11 +174,12 @@ body[data-paused] *,body[data-paused] *::before,body[data-paused] *::after{anima
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 </head>
-<body data-phase="idle">
+<body data-phase="idle" class="locked">
 <main>
 <header>
   <div><h1>+15</h1><p>La vostra parella contra els robots Bit i Byte</p></div>
   <div class="controls">
+    <div id="pt-jugador"></div>
     <button id="sound" aria-pressed="true">🔊 So</button>
     <button id="openTutorial">Tutorial</button>
     <button id="pauseGame" hidden>Pausa</button>
@@ -266,6 +270,7 @@ body[data-paused] *,body[data-paused] *::before,body[data-paused] *::after{anima
   <div class="panel">
     <h2 id="endTitle" class="end-title"></h2>
     <p id="endSubtitle"></p>
+    <div id="endRecord"></div>
     <div class="final-scores"><div class="final you" id="endHumanBox"><span>Vosaltres</span><strong id="endHuman"></strong></div><div class="final" id="endCpuBox"><span>Bit i Byte</span><strong id="endCpu"></strong></div></div>
     <ul id="endStats"></ul>
     <div id="endBest" class="best"></div>
@@ -279,11 +284,25 @@ body[data-paused] *,body[data-paused] *::before,body[data-paused] *::after{anima
   <button class="primary big" id="resumeGame">Continua</button>
 </section>
 
+<script src="https://pepmvila.github.io/jocs-comu/puntuacions.js"></script>
 <script>
 'use strict';
 const ROUNDS = 6;
 const TURN_SECONDS = 90;
 const LEVELS = ['Fàcil', 'Mitjà', 'Impossible'];
+const CATEGORIES = ['facil', 'mitja', 'impossible'];
+const scores = window.Puntuacions || null;
+function saveScore() {
+  if (!scores || !state || !state.partida) return;
+  scores.desa(CATEGORIES[state.level], Math.floor(state.score), state.partida);
+}
+function renderRecords() {
+  byId('levels').querySelectorAll('[data-level]').forEach(button => {
+    const level = Number(button.dataset.level);
+    const record = scores ? scores.record(CATEGORIES[level]) : 0;
+    button.replaceChildren(LEVELS[level], ...(scores ? [el('small', {textContent:'Rècord: ' + record})] : []));
+  });
+}
 const byId = id => document.getElementById(id);
 const symbols = n => n < 0 ? '−' + -n : n > 0 ? '+' + n : '0';
 const cardText = n => n < 0 ? '(' + symbols(n) + ')' : String(n);
@@ -1053,8 +1072,10 @@ function startGame(level) {
   state = {human:dealHuman(deck, level), cpu:deck.splice(0,5), deck, level,
     score:0, cpuScore:0, errors:0, reviewPoints:0, hintSteps:null, hintIndex:0, drawn:undefined,
     humanTurns:0, cpuTurns:0, shown:[],
+    partida:scores ? scores.novaPartida() : null, previousRecord:scores ? scores.record(CATEGORIES[level]) : 0,
     stats:{plays:0, cards:0, bonus:0, best:null, hints:0, reviewsOk:0, reviews:0, noPlayOk:0, cpuPlays:0}};
   clockInterval = setInterval(tick, 100);
+  saveScore(); // la partida queda registrada amb 0 punts; en acabar s'hi desa la puntuació final
   renderPhase('deal', 'Repartint les cartes…', 'Cinc cartes per a cada parella.');
   state.human.forEach((card, i) => {
     fly(byId('deck'), cardNode('human', card), {face:card, delay:i*160, hideTarget:true});
@@ -1256,6 +1277,8 @@ function finishIfNeeded() {
   if (state.cpuTurns < ROUNDS && !outOfCards) return false;
   clearInterval(clockInterval);
   state.drawn = undefined;
+  saveScore();
+  scores?.desaAra();
   const diff = state.score - state.cpuScore;
   const title = diff > 0 ? 'Heu guanyat!' : diff < 0 ? 'Guanyen en Bit i en Byte' : 'Empat!';
   renderPhase('end', title, 'Partida acabada: vosaltres ' + points(state.score) + ' punts, robots ' + state.cpuScore + '.');
@@ -1295,6 +1318,10 @@ function showEnd(title, diff) {
     'Errades: ' + state.errors + ' · Pistes: ' + stats.hints,
   ];
   if (stats.noPlayOk) lines.push('«No es pot fer +15» encertats: ' + stats.noPlayOk);
+  const final = Math.floor(state.score), recordLine = !scores ? [] :
+    final > state.previousRecord ? [el('p', {class:'record-note', textContent:'🏆 Nou rècord al nivell ' + LEVELS[state.level] + ': ' + final + ' punts!'})] :
+    [el('p', {textContent:'El vostre rècord al nivell ' + LEVELS[state.level] + ' és de ' + scores.record(CATEGORIES[state.level]) + ' punts.'})];
+  byId('endRecord').replaceChildren(...recordLine);
   byId('endStats').replaceChildren(...lines.map(text => el('li', {textContent:text})));
   const best = byId('endBest');
   best.replaceChildren();
@@ -1675,7 +1702,28 @@ byId('openTutorial').onclick = openTutorial;
 
 updateSoundButton();
 renderTable();
-openTutorial();
+if (scores) {
+  scores.inicia({
+    joc:'mes15-1eso',
+    nomJoc:'+15 · 1r ESO',
+    categories:CATEGORIES.map((id, i) => ({id, nom:LEVELS[i]})),
+    lloc:'#pt-jugador',
+    alEntrar() {
+      if (pausedAt !== null) resumeGame();
+      closeEnd();
+      closeTutorial();
+      clearGame();
+      renderPhase('idle', 'A punt per jugar?', 'Trieu la dificultat per començar la partida.');
+      renderRecords();
+      document.body.classList.remove('locked');
+      openTutorial();
+    },
+    alCanviarRecords:renderRecords,
+  });
+} else {
+  document.body.classList.remove('locked');
+  openTutorial();
+}
 </script>
 </body>
 </html>

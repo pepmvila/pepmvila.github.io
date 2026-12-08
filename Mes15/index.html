@@ -248,7 +248,7 @@ body[data-paused] *,body[data-paused] *::before,body[data-paused] *::after{anima
 
 <details class="rules"><summary>Com s’hi juga?</summary>
 <p>Jugueu en parella contra els robots Bit i Byte. La partida té 6 rondes i guanya qui tingui més punts al final.</p>
-<p>Comenceu amb cinc cartes, del −15 al +15. Des del segon torn, robeu una carta abans de jugar. Teniu 90 segons per torn.</p>
+<p>Comenceu amb cinc cartes, del −15 al +15. Des del segon torn, robeu una carta abans de jugar. Per torn teniu 2 minuts a Fàcil, 2 minuts i mig a Mitjà i 3 minuts a Impossible.</p>
 <p>Cliqueu cartes i signes per escriure una operació que doni +15. Cada carta es fa servir una sola vegada i la carta +15 es pot jugar tota sola. Les divisions i les arrels han de ser exactes i els exponents, enters positius. També podeu fer servir el teclat: + − * / ( ) ^, Retrocés per esborrar i Retorn per comprovar.</p>
 <p><strong>Punts:</strong> descartar 1, 2, 3, 4 o 5 cartes dona 2, 5, 9, 14 o 20 punts. <strong>Bonificacions:</strong> +2 per multiplicar o dividir, +3 per fer servir una potència o una arrel i +3 per posar parèntesis dins de parèntesis.</p>
 <p>Si premeu «No es pot fer +15» amb 3 cartes o més i no hi havia cap jugada fàcil (de 3 cartes o menys), guanyeu 0,5 punts.</p>
@@ -288,7 +288,7 @@ body[data-paused] *,body[data-paused] *::before,body[data-paused] *::after{anima
 <script>
 'use strict';
 const ROUNDS = 6;
-const TURN_SECONDS = 90;
+const TURN_SECONDS = [120, 150, 180]; // Fàcil, Mitjà, Impossible
 const LEVELS = ['Fàcil', 'Mitjà', 'Impossible'];
 const CATEGORIES = ['facil', 'mitja', 'impossible'];
 const scores = window.Puntuacions || null;
@@ -1096,13 +1096,13 @@ function humanTurn() {
     const prompt = !state.human.length ? 'No us queden cartes. Passeu el torn.' :
       state.humanTurns === 1 ? 'Feu +15 amb les vostres cinc cartes, o digueu que no es pot.' :
       'El munt és buit. Feu +15 amb les cartes que teniu.';
-    renderPhase('write', 'El vostre torn', intro + prompt, TURN_SECONDS);
+    renderPhase('write', 'El vostre torn', intro + prompt, TURN_SECONDS[state.level]);
     return;
   }
   renderPhase('draw', 'El vostre torn', 'Robeu una carta…');
   fly(byId('deck'), cardNode('human', state.drawn), {face:state.drawn, hideTarget:true});
   later(reducedMotion.matches ? 0 : 430, () => {
-    renderPhase('write', 'El vostre torn', intro + 'Heu robat el ' + symbols(state.drawn) + '. Podeu fer +15?', TURN_SECONDS);
+    renderPhase('write', 'El vostre torn', intro + 'Heu robat el ' + symbols(state.drawn) + '. Podeu fer +15?', TURN_SECONDS[state.level]);
   });
 }
 const LINES = {
@@ -1654,7 +1654,7 @@ const tutorialSteps = [
     render(body) {
       body.append(el('ul', {},
         el('li', {textContent:'La partida té ' + ROUNDS + ' rondes. Guanya qui tingui més punts al final.'}),
-        el('li', {textContent:'Teniu ' + TURN_SECONDS + ' segons per torn. Des del segon torn, primer robeu una carta.'}),
+        el('li', {textContent:'Temps per torn: 2 minuts a Fàcil, 2 minuts i mig a Mitjà i 3 minuts a Impossible. Des del segon torn, primer robeu una carta.'}),
         el('li', {textContent:'Com més cartes feu servir, més punts. I hi ha bonificacions: • : +2, potència o arrel +3, parèntesis dobles +3.'}),
         el('li', {textContent:'Una pista costa 1 punt. Cada 3 operacions incorrectes perdeu 1 punt.'}),
         el('li', {textContent:'També podeu fer servir el teclat: + − * / ( ) ^, Retrocés per esborrar i Retorn per comprovar.'})),

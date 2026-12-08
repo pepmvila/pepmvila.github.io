@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>+15 | Joc de cartes</title>
+<style>
+:root{color-scheme:dark;--ink:#f7eedc;--muted:#bbc5b9;--gold:#ffcf77;--felt:#155240;--bg:#111a19;--panel:#182a24;--line:#53675c}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 20%,#26352e,var(--bg) 68%);color:var(--ink);font:17px/1.4 Verdana,sans-serif;min-height:100vh}
+main{width:min(1320px,96%);margin:auto;padding:10px 0 24px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "rivals" "table" "work" "rules"}
+header{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:900 40px/1 Georgia,serif;color:var(--gold);margin:0}
+header p{margin:2px 0 0;color:var(--muted);font-size:.85rem}
+.controls,.actions,.keys,.hand{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+button{font:inherit;border:1px solid #6e7c6d;border-radius:10px;padding:9px 14px;background:#283b33;color:var(--ink);cursor:pointer}
+button:enabled:hover{filter:brightness(1.2)}button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:3px}button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--gold);color:#241b0b;border-color:var(--gold);font-weight:bold}
+.big{font-size:1.08rem;padding:11px 20px}
+[hidden]{display:none!important}
+
+/* Robots */
+.opponents{grid-area:rivals;display:grid;grid-template-columns:auto minmax(110px,1fr) auto;gap:clamp(8px,2vw,24px);align-items:end;padding:0 4px}
+.robot{width:clamp(110px,26vw,165px);text-align:center;--robot:#5cc2ad;--robot-dark:#367d70}
+.robot.byte{--robot:#eb9e57;--robot-dark:#a9642c}
+.robot-figure{position:relative}
+.robot svg{display:block;width:100%;height:auto}
+.robot-name{margin:2px 0 0;font-weight:bold;font-size:.85rem;color:#e2e8de}
+.r-main{fill:var(--robot)}.r-dark{fill:var(--robot-dark)}.screen{fill:#13221d}.eye{fill:#8ff5d6}.face-line{stroke:#8ff5d6;stroke-width:4;fill:none;stroke-linecap:round}.antenna{fill:#ffcf77}.bolt{fill:#fff2d5;opacity:.7}.antenna-stick{stroke:#cfd8d2;stroke-width:4;stroke-linecap:round}
+.robot .head{transform-box:view-box;transform-origin:80px 82px}
+.robot .m-happy,.robot .m-sad{display:none}
+.opponents[data-mood=happy] .m-normal,.opponents[data-mood=sad] .m-normal{display:none}
+.opponents[data-mood=happy] .m-happy,.opponents[data-mood=sad] .m-sad{display:inline}
+.opponents[data-mood=happy] .robot-figure{animation:hop .45s ease-in-out 3}
+.opponents[data-mood=sad] .head{transform:rotate(-6deg) translateY(3px)}
+.robot.byte .head{transform-origin:80px 82px}
+body[data-phase=cpu] .robot .head{animation:ponder 1.5s ease-in-out infinite alternate}
+body[data-phase=cpu] .robot.byte .head{animation-delay:-.7s}
+body[data-phase=cpu] .antenna{animation:blink .7s steps(2) infinite}
+@keyframes ponder{from{transform:rotate(-5deg)}to{transform:rotate(6deg)}}
+@keyframes blink{50%{fill:#ff8b6b}}
+@keyframes hop{50%{transform:translateY(-10px)}}
+.cards{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;left:4%;right:4%;bottom:1%;height:38%;flex-wrap:nowrap}
+.cards:before,.cards:after{content:"";position:absolute;background:var(--robot-dark);border:2px solid #0004;border-radius:50%;width:20%;height:42%;bottom:2%;z-index:3;pointer-events:none}
+.cards:before{left:14%}.cards:after{right:14%}
+.back,.deck,.flight.back{background-color:#30284a;background-image:repeating-linear-gradient(45deg,transparent 0 4px,#c3a56950 4px 5px,transparent 5px 9px),repeating-linear-gradient(-45deg,transparent 0 4px,#c3a56950 4px 5px,transparent 5px 9px);border:2px solid #e6d0a1;border-radius:5px}
+.back{display:block;width:clamp(18px,2.2vw,28px);height:100%;flex:none;box-shadow:0 3px 6px #0006;transform:rotate(var(--fan,0deg))}
+.back+.back{margin-left:clamp(-16px,-1.2vw,-9px)}
+.dialogue{position:relative;margin:0 0 30px;padding:10px 12px;border:1px solid #d5b97f;border-radius:17px;background:#fff2d5;color:#292417;box-shadow:0 5px 12px #0005;text-align:center;font-size:clamp(.78rem,1.6vw,.95rem);line-height:1.35}
+.dialogue[data-speaker]::after{content:"";position:absolute;top:50%;width:10px;height:10px;background:inherit;border:solid #d5b97f;border-width:0 1px 1px 0}
+.dialogue[data-speaker=left]::after{left:-6px;transform:translateY(-50%) rotate(135deg)}
+.dialogue[data-speaker=right]::after{right:-6px;transform:translateY(-50%) rotate(-45deg)}
+.dialogue-slot{min-width:0;align-self:center}
+
+/* Taula */
+.table{grid-area:table;position:relative;border:clamp(7px,1.1vw,13px) solid #654735;border-radius:60px;background:radial-gradient(ellipse at center,#226b52,var(--felt) 63%,#10382c);box-shadow:0 12px 30px #0007,inset 0 0 0 3px #8ca58551;padding:12px 18px 18px;text-align:center}
+.opponentLabel{color:#e2e8de;font-size:.85rem;margin:0 0 6px}
+.pit{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;width:min(100%,560px);margin:0 auto}
+.scorebox{display:grid;place-items:center;justify-self:center;min-width:110px;padding:5px 12px;border:1px dashed #e2d4a669;border-radius:10px;font-size:.78rem;color:#efe2be}
+.scorebox strong{font:bold 28px/1.1 Georgia,serif;color:#fff4d8;display:inline-block}
+.scorebox.you strong{color:var(--gold)}
+.round{margin:0 0 4px;font-weight:bold;color:var(--gold);font-size:.9rem}
+.deck{width:34px;height:46px;box-shadow:2px 2px #33294a,4px 4px #bdae8e,6px 6px #33294a;margin-right:10px;display:inline-block;vertical-align:middle}
+.last{min-height:40px;margin:10px auto;padding:8px 11px;background:#0a2b23aa;border-radius:10px;width:min(100%,520px);overflow-wrap:anywhere;font-size:.9rem}
+.hand{min-height:90px;gap:8px}
+.card,.flight.face{position:relative;background:linear-gradient(145deg,#fff8e6 0%,#ede0ba 100%);border:2px solid #dcbf80;color:#174d3c;box-shadow:inset 0 0 0 2px #fff7dd,0 4px 7px #0007;border-radius:9px}
+.card{width:64px;height:84px;font:700 26px Georgia,serif;padding:0;cursor:default;display:inline-grid;place-items:center}
+.card:before,.card:after,.flight.face:before,.flight.face:after{content:attr(data-mark);position:absolute;font:bold 11px Georgia,serif;line-height:1}
+.card:before,.flight.face:before{top:5px;left:5px}.card:after,.flight.face:after{bottom:5px;right:5px;transform:rotate(180deg)}
+.card.negative,.flight.negative{color:#9e292d}
+.card:enabled{cursor:pointer}.card:enabled:hover{transform:translateY(-4px)}.card:disabled{opacity:1}
+.card.used{opacity:.45;box-shadow:inset 0 0 0 2px #172f29}
+.card.drawn{border:3px solid #edac40}
+.flight{position:fixed;z-index:20;margin:0!important;pointer-events:none;transform-origin:center}
+.flight.face{display:grid;place-items:center;font:bold 20px Georgia,serif}
+.in-flight{visibility:hidden}
+.revealed{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px auto}
+.revealed .card{width:54px;height:70px;font-size:22px;transform:rotate(var(--tilt,0deg))}
+.card.thump{animation:thump .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes thump{0%{transform:translateY(-14px) scale(1.25) rotate(var(--tilt,0deg));box-shadow:0 18px 22px #0009}55%{transform:scale(.92) rotate(var(--tilt,0deg));box-shadow:0 0 0 7px #ffffff30,0 2px 3px #0007}100%{transform:scale(1) rotate(var(--tilt,0deg))}}
+.table:before{content:"";position:absolute;inset:5px 7%;border-radius:inherit;background:radial-gradient(ellipse at 42% 15%,#d1e4a048,transparent 70%);opacity:.2;animation:feltGlow 8s ease-in-out infinite alternate;pointer-events:none}.table>*{position:relative}
+@keyframes feltGlow{to{opacity:.48;transform:translateX(12%) scale(1.15)}}
+
+/* Panell de treball */
+.work{grid-area:work;border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:14px;text-align:center;align-self:start}
+.turn{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:6px}
+.turn h2{font-size:1.15rem;margin:0}
+.clock{grid-column:3;font-variant-numeric:tabular-nums;font-weight:bold;font-size:1.05rem;color:var(--gold);padding:5px;border:1px solid #687468;border-radius:8px}
+.clock.urgent{color:#ffaaa0;border-color:#ffaaa0}
+.message{margin:8px auto;min-height:1.3em;color:#dce7dc;font-size:.95rem}
+.expression{min-height:60px;display:flex;flex-wrap:wrap;gap:.22em;align-items:center;justify-content:center;padding:8px 10px;margin:8px auto;width:100%;background:#101a16;border:1px solid var(--line);border-radius:10px;color:#fff4d8;font-size:clamp(20px,2.3vw,28px);overflow-wrap:anywhere}
+.mini-card{display:inline-grid;place-items:center;min-width:2.1em;height:1.75em;padding:0 .22em;border:1px solid #dcbf80;border-radius:.28em;background:#fff2d5;color:#174d3c;font:bold .85em Georgia,serif;box-shadow:0 2px 3px #0005}.mini-card.negative{color:#9e292d}
+.picked{animation:mergePop .29s ease-out both;outline:2px solid #ffd872;outline-offset:2px}
+.bonuses{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:.8rem}
+.bonus-label{color:var(--muted)}
+.bonus{padding:4px 10px;border-radius:99px;border:1px solid #6a7b6f;color:#9fb0a4;background:#14231e;transition:all .25s}
+.bonus.on{background:#ffd872;color:#2a2108;border-color:#ffd872;box-shadow:0 0 12px #ffd87288;transform:scale(1.06);font-weight:bold}
+.keys{gap:6px;margin:10px 0}
+.keys button{min-width:42px;padding:8px 9px;position:relative;font-size:1.05rem}
+.keys button[data-extra]::after{content:attr(data-extra);position:absolute;top:-9px;right:-7px;font-size:.62rem;font-weight:bold;background:#ffd872;color:#2a2108;border-radius:99px;padding:1px 5px}
+.actions{margin-top:8px}
+.skip{font-weight:bold;font-size:1.05rem;padding:12px 22px;border:2px solid #ffe3a3;border-radius:14px;background:linear-gradient(#ffdf96,#f2b54f);color:#2b1d05;box-shadow:0 5px 0 #a8762a,0 8px 16px #0007;transition:transform .08s,box-shadow .08s}
+.skip:enabled:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 6px 0 #a8762a,0 10px 18px #0007}
+.skip:enabled:active{transform:translateY(4px);box-shadow:0 1px 0 #a8762a,0 3px 6px #0007}
+.feedback{min-height:1.3em;margin:8px 0 0;color:#ffd69e;font-size:.92rem}
+.status-line{margin:6px auto;min-height:1em;color:#dbc895;font-size:.85rem}
+.resolution{display:grid;gap:6px;margin:9px auto}
+.step{margin:0;padding:7px;border-radius:7px;background:#233b30;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;animation:stepIn .27s ease-out}.step:last-child{background:#30483a}
+@keyframes stepIn{from{opacity:0;transform:translateY(5px)}}
+.resolve-stage{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.24em;min-height:76px;padding:12px 6px;border:1px solid #87865a;border-radius:12px;background:#10251c;color:#fff4d8;font:700 clamp(19px,2.6vw,32px)/1.35 Georgia,serif}
+.merge-group{display:inline-flex;align-items:center;gap:.22em;padding:.14em .28em;border-radius:8px;background:#53491e;color:#ffe8a5;box-shadow:0 0 14px #dfc35a52}
+.merge-group.is-folding{animation:mergeHalo .48s ease-out both}
+.merge-group.is-folding>span{animation:mergeTogether .48s cubic-bezier(.42,0,.68,1) both}
+.merge-value{padding:.12em .3em;border-radius:6px;color:#14352c;background:#ffd872;animation:mergePop .4s ease-out both;box-shadow:0 0 16px #f4cd6577}
+.resolve-history{display:grid;gap:4px;color:#dbe4c6;font-size:.95rem}
+@keyframes mergeTogether{to{opacity:.08;transform:translateX(var(--merge-distance,0px)) scale(.22)}}
+@keyframes mergeHalo{50%{box-shadow:0 0 26px #ffe368bd;background:#6c5420}}
+@keyframes mergePop{from{opacity:.3;transform:scale(.62)}55%{transform:scale(1.13)}to{opacity:1;transform:scale(1)}}
+
+details.rules{grid-area:rules;color:#d7e1d6;font-size:.88rem;line-height:1.6}
+summary{cursor:pointer}details p{margin:6px 0}
+
+/* Celebració i efectes */
+.toast{position:fixed;left:50%;top:40%;z-index:80;transform:translate(-50%,-50%);display:grid;gap:4px;justify-items:center;padding:16px 26px;border-radius:18px;background:#fff2d5;color:#1d3a2f;border:3px solid var(--gold);box-shadow:0 18px 40px #000a;pointer-events:none;animation:toastLife 2.4s ease both;text-align:center}
+.toast strong{font:900 46px/1 Georgia,serif;color:#1a6b4f}
+.toast.rival strong{font-size:30px;color:#a9642c}
+.toast .line{font-size:.95rem}.toast .line b{color:#9a6a00}
+.toast .total{font-weight:bold;font-size:1.15rem;margin-top:3px}
+@keyframes toastLife{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}20%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%)}}
+.confetti{position:fixed;width:8px;height:12px;border-radius:2px;z-index:95;pointer-events:none}
+.float-delta{position:fixed;z-index:85;font:bold 22px Georgia,serif;color:#9cf0b8;text-shadow:0 2px 4px #000;pointer-events:none}
+.float-delta.bad{color:#ffaaa0}
+
+/* Finestres */
+.overlay{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:#050b09cc}
+.panel{width:min(660px,100%);max-height:94vh;overflow:auto;background:var(--panel);border:1px solid #6e7c6d;border-radius:18px;padding:20px 22px;box-shadow:0 20px 50px #000a;text-align:center}
+.panel h2{color:var(--gold);margin:4px 0 10px;font:900 30px Georgia,serif}
+.panel p{margin:8px 0}
+.panel ul{text-align:left;margin:8px auto;padding-left:22px;max-width:540px}.panel li{margin:5px 0}
+.tut-progress{color:var(--muted);font-size:.8rem;margin:0!important}
+.tut-nav{margin-top:16px;justify-content:space-between}
+.tut-cards{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+.tut-cards .card{width:52px;height:68px;font-size:21px}
+.points-table{border-collapse:collapse;margin:10px auto}
+.points-table th,.points-table td{border:1px solid #53675c;padding:5px 12px}
+.points-table th{color:var(--muted);font-weight:normal;text-align:left}
+.bonus-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.bonus-list .bonus{font-size:.88rem}
+.end-title{font-size:40px!important}
+.final-scores{display:flex;gap:14px;justify-content:center;margin:12px 0}
+.final{display:grid;min-width:150px;padding:10px 16px;border-radius:14px;background:#10251c;border:1px solid var(--line)}
+.final span{color:var(--muted);font-size:.85rem}.final strong{font:900 42px Georgia,serif;color:#fff4d8}
+.final.you strong{color:var(--gold)}
+.final.winner{border-color:var(--gold);box-shadow:0 0 18px #ffcf7755}
+.best{margin-top:10px}
+.pause-screen{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at center,#264238,#101917 68%)}.pause-screen h2{color:#ffdc95;margin:0}.pause-screen p{margin:12px 0 20px}
+body[data-paused] main,body[data-paused] .flight,body[data-paused] .toast{visibility:hidden}
+body[data-paused] *,body[data-paused] *::before,body[data-paused] *::after{animation-play-state:paused!important}
+
+@media(min-width:980px){
+  main{grid-template-columns:minmax(0,1.3fr) minmax(380px,1fr);grid-template-areas:"head head" "rivals work" "table work" "rules rules";align-items:start}
+  .work{position:sticky;top:10px}
+}
+@media(max-width:560px){
+  header{justify-content:center;text-align:center}
+  .table{border-width:7px;border-radius:34px;padding-inline:9px}
+  .card{width:48px;height:64px;font-size:21px}
+  .scorebox{min-width:80px}
+  .turn{grid-template-columns:40px 1fr 56px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body data-phase="idle">
+<main>
+<header>
+  <div><h1>+15</h1><p>La vostra parella contra els robots Bit i Byte</p></div>
+  <div class="controls">
+    <button id="sound" aria-pressed="true">🔊 So</button>
+    <button id="openTutorial">Tutorial</button>
+    <button id="pauseGame" hidden>Pausa</button>
+    <button id="restart" hidden>Nova partida</button>
+  </div>
+</header>
+
+<div class="opponents" id="opponents" data-mood="idle">
+  <div class="robot bit">
+    <div class="robot-figure" aria-hidden="true">
+      <svg viewBox="0 0 160 150"><g class="head"><line class="antenna-stick" x1="80" y1="8" x2="80" y2="22"/><circle class="antenna" cx="80" cy="8" r="6"/><rect class="r-dark" x="22" y="38" width="12" height="22" rx="5"/><rect class="r-dark" x="126" y="38" width="12" height="22" rx="5"/><rect class="r-main" x="30" y="20" width="100" height="62" rx="18"/><rect class="screen" x="42" y="30" width="76" height="42" rx="11"/><g class="m-normal"><circle class="eye" cx="64" cy="47" r="7"/><circle class="eye" cx="96" cy="47" r="7"/><path class="face-line" d="M70 62 h20"/></g><g class="m-happy"><path class="face-line" d="M56 50 q8 -10 16 0 M88 50 q8 -10 16 0"/><path class="face-line" d="M66 59 q14 11 28 0"/></g><g class="m-sad"><path class="face-line" d="M56 40 l13 5 M104 40 l-13 5"/><circle class="eye" cx="64" cy="51" r="5"/><circle class="eye" cx="96" cy="51" r="5"/><path class="face-line" d="M68 67 q12 -8 24 0"/></g></g><rect class="r-dark" x="70" y="80" width="20" height="12"/><rect class="r-main" x="18" y="90" width="124" height="70" rx="22"/><circle class="bolt" cx="80" cy="106" r="5"/></svg>
+      <div class="cards" id="rivalLeft"></div>
+    </div>
+    <p class="robot-name">Bit</p>
+  </div>
+  <div class="dialogue-slot" aria-live="polite" aria-atomic="true"><p class="dialogue" id="rivalDialogue" hidden></p></div>
+  <div class="robot byte">
+    <div class="robot-figure" aria-hidden="true">
+      <svg viewBox="0 0 160 150"><g class="head"><line class="antenna-stick" x1="80" y1="8" x2="80" y2="22"/><circle class="antenna" cx="80" cy="8" r="6"/><rect class="r-dark" x="22" y="38" width="12" height="22" rx="5"/><rect class="r-dark" x="126" y="38" width="12" height="22" rx="5"/><rect class="r-main" x="30" y="20" width="100" height="62" rx="30"/><rect class="screen" x="42" y="30" width="76" height="42" rx="18"/><g class="m-normal"><rect class="eye" x="56" y="42" width="15" height="9" rx="4"/><rect class="eye" x="89" y="42" width="15" height="9" rx="4"/><path class="face-line" d="M70 62 q10 5 20 0"/></g><g class="m-happy"><path class="face-line" d="M56 50 q8 -10 16 0 M88 50 q8 -10 16 0"/><path class="face-line" d="M66 59 q14 11 28 0"/></g><g class="m-sad"><path class="face-line" d="M56 40 l13 5 M104 40 l-13 5"/><circle class="eye" cx="64" cy="51" r="5"/><circle class="eye" cx="96" cy="51" r="5"/><path class="face-line" d="M68 67 q12 -8 24 0"/></g></g><rect class="r-dark" x="70" y="80" width="20" height="12"/><rect class="r-main" x="18" y="90" width="124" height="70" rx="22"/><rect class="bolt" x="70" y="101" width="20" height="10" rx="4"/></svg>
+      <div class="cards" id="rivalRight"></div>
+    </div>
+    <p class="robot-name">Byte</p>
+  </div>
+</div>
+
+<section class="table" aria-label="Taula de joc">
+  <p class="opponentLabel" id="opponentLabel">Bit i Byte</p>
+  <div class="pit">
+    <div class="scorebox" id="cpuDiscard" title="Punts dels robots"><span>Robots</span><strong id="cpuScore">0</strong></div>
+    <div><p class="round" id="round"></p><i id="deck" class="deck" aria-hidden="true"></i><strong id="deckCount">31</strong> al munt</div>
+    <div class="scorebox you" id="humanDiscard" title="Els vostres punts"><span>Vosaltres</span><strong id="score">0</strong></div>
+  </div>
+  <div id="rivalShown" class="revealed" aria-label="Cartes sobre la taula" hidden></div>
+  <p id="last" class="last" aria-live="polite">Aquí veureu l’última jugada dels robots.</p>
+  <div id="hand" class="hand" aria-label="Les vostres cartes"></div>
+</section>
+
+<section class="work" aria-label="Torn i operació">
+  <div class="turn"><span></span><h2 id="heading" aria-live="polite">A punt per jugar?</h2><span class="clock" id="clock" aria-label="Segons restants" hidden></span></div>
+  <p class="message" id="message">Trieu la dificultat per començar la partida.</p>
+  <div class="actions" id="rivalControls" hidden><button class="skip" id="speedUp">⏩ Avança el torn dels robots</button></div>
+  <div class="actions" id="levels"><button class="primary big" data-level="0">Fàcil</button><button class="primary big" data-level="1">Mitjà</button><button class="primary big" data-level="2">Impossible</button></div>
+  <div id="editor" hidden>
+    <output class="expression" id="expression" aria-label="Operació"></output>
+    <div class="bonuses" aria-label="Bonificacions que fa servir l’operació">
+      <span class="bonus-label">Bonificacions:</span>
+      <span class="bonus" data-bonus="mul">• : +2</span>
+      <span class="bonus" data-bonus="pow">Potència o arrel +3</span>
+      <span class="bonus" data-bonus="nest">Parèntesis dobles +3</span>
+    </div>
+    <div class="keys" id="keys" aria-label="Teclat d’operacions">
+      <button data-op="(">(</button><button data-op=")">)</button><button data-op="+">+</button><button data-op="−">−</button><button data-op="•" data-extra="+2">•</button><button data-op=":" data-extra="+2">:</button><button data-op="√" data-extra="+3" aria-label="Arrel quadrada">√</button><button data-op="^" data-extra="+3" aria-label="Potència">aⁿ</button><button id="undo" aria-label="Esborra l’últim element">⌫</button><button id="clear">Neteja</button>
+    </div>
+    <div class="actions"><button class="primary big" id="submit">Comprova</button><button id="noPlay">No es pot fer +15</button></div>
+    <div class="actions"><button id="hint" title="Necessiteu almenys 1 punt">Pista (−1 punt)</button></div>
+    <p class="status-line" id="hintText" aria-live="polite"></p>
+  </div>
+  <div id="review" hidden>
+    <output class="expression" id="rivalExpression" aria-label="Operació dels robots"></output>
+    <div class="actions"><button class="primary big" id="reviewYes">Sí, dona +15</button><button class="big" id="reviewNo">No, és incorrecta</button></div>
+  </div>
+  <div class="resolution" id="steps" aria-live="polite" hidden></div>
+  <p class="status-line" id="errorCount"></p>
+  <p id="feedback" class="feedback" aria-live="polite"></p>
+</section>
+
+<details class="rules"><summary>Com s’hi juga?</summary>
+<p>Jugueu en parella contra els robots Bit i Byte. La partida té 6 rondes i guanya qui tingui més punts al final.</p>
+<p>Comenceu amb cinc cartes, del −15 al +15. Des del segon torn, robeu una carta abans de jugar. Teniu 90 segons per torn.</p>
+<p>Cliqueu cartes i signes per escriure una operació que doni +15. Cada carta es fa servir una sola vegada i la carta +15 es pot jugar tota sola. Les divisions i les arrels han de ser exactes i els exponents, enters positius. També podeu fer servir el teclat: + − * / ( ) ^, Retrocés per esborrar i Retorn per comprovar.</p>
+<p><strong>Punts:</strong> descartar 1, 2, 3, 4 o 5 cartes dona 2, 5, 9, 14 o 20 punts. <strong>Bonificacions:</strong> +2 per multiplicar o dividir, +3 per fer servir una potència o una arrel i +3 per posar parèntesis dins de parèntesis.</p>
+<p>Si premeu «No es pot fer +15» amb 3 cartes o més i no hi havia cap jugada fàcil (de 3 cartes o menys), guanyeu 0,5 punts.</p>
+<p>Quan els robots juguen, heu de revisar la seva operació: cada encert dona +1 punt (fins a 2 per partida) i cada error en treu 1. Cada pista costa 1 punt i cada 3 operacions incorrectes en perdeu 1.</p>
+<p>A Fàcil i Mitjà, la mà inicial i els primers robatoris us ajuden a trobar un +15. A Mitjà hi ha més ocasions de practicar multiplicacions i divisions.</p>
+</details>
+</main>
+
+<section class="overlay" id="tutorial" role="dialog" aria-modal="true" aria-labelledby="tutTitle" hidden>
+  <div class="panel">
+    <p class="tut-progress" id="tutProgress"></p>
+    <h2 id="tutTitle"></h2>
+    <div id="tutBody"></div>
+    <div class="actions tut-nav"><button id="tutSkip">Salta el tutorial</button><button class="primary big" id="tutNext">Següent</button></div>
+  </div>
+</section>
+
+<section class="overlay" id="endScreen" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden>
+  <div class="panel">
+    <h2 id="endTitle" class="end-title"></h2>
+    <p id="endSubtitle"></p>
+    <div class="final-scores"><div class="final you" id="endHumanBox"><span>Vosaltres</span><strong id="endHuman"></strong></div><div class="final" id="endCpuBox"><span>Bit i Byte</span><strong id="endCpu"></strong></div></div>
+    <ul id="endStats"></ul>
+    <div id="endBest" class="best"></div>
+    <div class="actions"><button class="primary big" id="playAgain">Torna a jugar</button><button class="big" id="changeLevel">Canvia la dificultat</button></div>
+  </div>
+</section>
+
+<section class="pause-screen" id="pauseScreen" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+  <h2 id="pauseTitle">Partida en pausa</h2>
+  <p>Les cartes estan tapades i el temps està aturat.</p>
+  <button class="primary big" id="resumeGame">Continua</button>
+</section>
+
+<script>
+'use strict';
+const ROUNDS = 6;
+const TURN_SECONDS = 90;
+const LEVELS = ['Fàcil', 'Mitjà', 'Impossible'];
+const byId = id => document.getElementById(id);
+const symbols = n => n < 0 ? '−' + -n : n > 0 ? '+' + n : '0';
+const cardText = n => n < 0 ? '(' + symbols(n) + ')' : String(n);
+const cap = 10n ** 80n;
+const hintCost = 1;
+const points = value => String(value).replace('.', ',');
+const isCard = token => typeof token === 'number';
+const signed = value => String(value).replace('-', '−');
+let state, phase = 'idle', tokens = [], deadline = 0, clockInterval;
+let reviewMove, completeRival, rivalDeadline = 0, lastLevel = 0;
+let pausedAt = null, pausedDuration = 0;
+const gameNow = () => (pausedAt ?? performance.now()) - pausedDuration;
+const jobs = new Set(), flights = new Set();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const heading = byId('heading'), message = byId('message'), feedback = byId('feedback');
+
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, value);
+  } catch { return null; }
+}
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'on') for (const [name, fn] of Object.entries(value)) node.addEventListener(name, fn);
+    else if (key in node) node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
+  return node;
+}
+function cardEl(n, tag = 'span') {
+  const card = el(tag, {class:'card' + (n < 0 ? ' negative' : ''), textContent:symbols(n)});
+  card.dataset.card = n;
+  card.dataset.mark = n < 0 ? '♦' : n > 0 ? '♠' : '○';
+  return card;
+}
+
+/* ---------- Càlcul ---------- */
+function compute(op, a, b) {
+  switch (op) {
+    case '+': return a + b;
+    case '−': return a - b;
+    case '•': return a * b;
+    case ':':
+      if (!b || a % b) throw Error('La divisió ha de ser exacta i el divisor no pot ser zero.');
+      return a / b;
+    case '^':
+      if (b <= 0n) throw Error('L’exponent ha de ser un enter positiu.');
+      if (a === 0n || a === 1n) return a;
+      if (a === -1n) return b % 2n ? -1n : 1n;
+      if (b > 270n) throw Error('Aquesta potència és massa gran.');
+      return a ** b;
+    case '√': {
+      if (a < 0n) throw Error('El nombre de dins de l’arrel ha de ser positiu o zero.');
+      if (a < 2n) return a;
+      let root = a, next = (root + a / root) / 2n;
+      while (next < root) {
+        root = next;
+        next = (root + a / root) / 2n;
+      }
+      if (root * root !== a) throw Error('L’arrel quadrada ha de ser exacta.');
+      return root;
+    }
+  }
+}
+function checked(op, a, b) {
+  const value = compute(op, a, b);
+  if (value > cap || value < -cap) throw Error('El resultat intermedi és massa gran.');
+  return value;
+}
+function evaluate(input, frames) {
+  let index = 0;
+  let picture = input.map((token, i) => ({from:i, to:i+1, text:isCard(token) ? cardText(token) : token}));
+  function record(from, value, to = index, outer = false) {
+    if (!frames) return value;
+    const token = value < 0n && !outer ? '(−' + -value + ')' : signed(value);
+    const before = picture.filter(part => part.to <= from);
+    const after = picture.filter(part => part.from >= to);
+    const previous = picture;
+    picture = [...before, {from,to,text:token}, ...after];
+    const line = picture.map(part => ['+', '−', '•', ':'].includes(part.text) ? ' ' + part.text + ' ' : part.text).join('');
+    if (line !== (frames.at(-1)?.line ?? format(input))) {
+      const group = previous.filter(part => part.from >= from && part.to <= to);
+      frames.push({line, before, group, after, replacement:{text:token}});
+    }
+    return value;
+  }
+  const syntax = () => Error('Reviseu els parèntesis i poseu un signe entre les cartes.');
+  function atom() {
+    const start = index;
+    const current = input[index++];
+    if (isCard(current)) return BigInt(current);
+    if (current === '√(' || current === '(') {
+      const value = expression();
+      if (input[index++] !== ')') throw syntax();
+      return record(start, current === '(' ? value : checked('√', value));
+    }
+    throw syntax();
+  }
+  function power() {
+    const start = index;
+    const value = atom();
+    if (input[index] !== '^') return value;
+    index++;
+    return record(start, checked('^', value, power()));
+  }
+  function product() {
+    const start = index;
+    let value = power();
+    while (input[index] === '•' || input[index] === ':') {
+      const op = input[index++];
+      value = record(start, checked(op, value, power()));
+    }
+    return value;
+  }
+  function expression() {
+    const start = index;
+    let value = product();
+    while (input[index] === '+' || input[index] === '−') {
+      const op = input[index++];
+      value = record(start, checked(op, value, product()));
+    }
+    return value;
+  }
+  const value = expression();
+  if (index !== input.length) throw syntax();
+  record(0, value, index, true);
+  return value;
+}
+function format(input) {
+  return input.map(token => isCard(token) ? cardText(token) :
+    ['+', '−', '•', ':'].includes(token) ? ' ' + token + ' ' : token).join('');
+}
+function inspect(input) {
+  const steps = [];
+  try {
+    return {value:evaluate(input, steps), steps};
+  } catch (error) {
+    return {error:error.message, steps};
+  }
+}
+function shuffled(values) {
+  const list = [...values];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+/* ---------- Puntuació i bonificacions ---------- */
+function scoreCards(count) {
+  return count * (count + 3) / 2;
+}
+function nestedGroups(input) {
+  // Un grup compta si té alguna operació a dins; hi ha bonificació quan un grup així en conté un altre.
+  const stack = [{op:false, child:false}];
+  for (const token of input) {
+    if (token === '(' || token === '√(') stack.push({op:false, child:false});
+    else if (token === ')') {
+      if (stack.length < 2) return false;
+      const group = stack.pop();
+      if (group.op && group.child) return true;
+      if (group.op || group.child) stack.at(-1).child = true;
+    } else if (['+', '−', '•', ':', '^'].includes(token)) stack.at(-1).op = true;
+  }
+  return false;
+}
+const BONUSES = [
+  {id:'mul', label:'multiplicació o divisió', points:2, test:input => input.some(t => t === '•' || t === ':')},
+  {id:'pow', label:'potència o arrel', points:3, test:input => input.some(t => t === '^' || t === '√(')},
+  {id:'nest', label:'parèntesis dobles', points:3, test:nestedGroups},
+];
+function scorePlay(input) {
+  const cards = input.filter(isCard).length;
+  const base = scoreCards(cards);
+  const extras = BONUSES.filter(bonus => bonus.test(input));
+  return {cards, base, extras, total:base + extras.reduce((sum, bonus) => sum + bonus.points, 0)};
+}
+function describeScore(score) {
+  return [score.cards + (score.cards === 1 ? ' carta' : ' cartes') + ': +' + score.base,
+    ...score.extras.map(bonus => bonus.label + ': +' + bonus.points)].join(' · ');
+}
+
+/* ---------- Jugades de l’ordinador ---------- */
+function cpuMove(hand, level) {
+  const sample = shuffled(hand);
+  const twoOps = ['+', '−'];
+  const ops = level === 0 ? twoOps : level === 1 ? [...twoOps, '•', ':'] : [...twoOps, '•', ':', '^'];
+  const tryThree = level === 2 || Math.random() < (level === 0 ? .22 : .8);
+  const playable = level === 0 ? sample.filter(n => n >= 0 || Math.random() < .52) : sample;
+  const variants = new Map();
+  function make(value, input) {
+    const forms = [{value, input}];
+    while (level === 2 && value > 1n) {
+      try {
+        value = checked('√', value);
+        input = ['√(', ...input, ')'];
+        forms.push({value, input});
+      } catch {
+        break;
+      }
+    }
+    return forms;
+  }
+  for (const n of playable) variants.set(n, make(BigInt(n), [n]));
+  function join(a, b, nested = false) {
+    const result = [];
+    for (const op of ops) {
+      try {
+        const value = checked(op, a.value, b.value);
+        const input = [...a.input, op, ...b.input];
+        result.push(...make(value, nested ? ['(', ...input, ')'] : input));
+      } catch {}
+    }
+    return result;
+  }
+  function find(size, mixed = false) {
+    const wins = form => form.value === 15n && (!mixed || form.input.some(op => op === '•' || op === ':'));
+    for (const x of playable) {
+      for (const y of playable) {
+        if (x === y) continue;
+        for (const a of variants.get(x)) for (const b of variants.get(y)) {
+          if (size === 2) {
+            const hit = join(a, b).find(wins);
+            if (hit) return {used: [x,y], input: hit.input};
+            continue;
+          }
+          for (const c of join(a, b, true)) for (const z of playable) {
+            if (z === x || z === y) continue;
+            for (const third of variants.get(z)) {
+              const hit = [...join(c, third), ...join(third, c)].find(wins);
+              if (hit) return {used: [x,y,z], input: hit.input};
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+  const singleton = hand.includes(15) ? {used: [15], input: [15]} : null;
+  if (level === 1 && Math.random() < .85) {
+    const mixed = (tryThree && find(3, true)) || find(2, true);
+    if (mixed) return mixed;
+  }
+  if (tryThree && (level === 2 || Math.random() < .55)) {
+    return find(3) || find(2) || singleton;
+  }
+  return find(2) || singleton || (tryThree ? find(3) : null);
+}
+function simpleMove(hand) {
+  // Camí més curt de sumes i restes per a cada total.
+  let paths = new Map([[0, []]]);
+  for (const card of hand) {
+    const next = new Map(paths);
+    for (const [key, path] of paths) {
+      const hasStart = Math.abs(key % 2) === 1;
+      const total = (key - Number(hasStart)) / 2;
+      for (const sign of [1,-1]) {
+        const newKey = 2 * (total + sign * card) + Number(hasStart || sign === 1);
+        const previous = next.get(newKey);
+        if (!previous || previous.length > path.length + 1) {
+          next.set(newKey, [...path, {card,sign}]);
+        }
+      }
+    }
+    paths = next;
+  }
+  const terms = paths.get(31);
+  if (!terms) return null;
+  const first = terms.findIndex(term => term.sign === 1);
+  const ordered = [terms[first], ...terms.filter((_, i) => i !== first)];
+  return {
+    used: ordered.map(term => term.card),
+    input: [ordered[0].card, ...ordered.slice(1).flatMap(term => [term.sign === 1 ? '+' : '−', term.card])]
+  };
+}
+function easyMove(hand) {
+  // Hi ha alguna jugada de 3 cartes o menys amb + − • : i parèntesis?
+  if (hand.includes(15)) return true;
+  const values = hand.map(BigInt);
+  const combine = (a, b) => ['+', '−', '•', ':'].flatMap(op => {
+    try { return [checked(op, a, b)]; } catch { return []; }
+  });
+  for (let i = 0; i < values.length; i++) for (let j = 0; j < values.length; j++) {
+    if (i === j) continue;
+    const pair = combine(values[i], values[j]);
+    if (pair.includes(15n)) return true;
+    for (let k = 0; k < values.length; k++) {
+      if (k === i || k === j) continue;
+      for (const value of pair) {
+        if (combine(value, values[k]).includes(15n) || combine(values[k], value).includes(15n)) return true;
+      }
+    }
+  }
+  return false;
+}
+function mistakeMove(hand, level) {
+  // Errades creïbles: signes de cartes negatives o ordre de les operacions.
+  const found = [];
+  const add = input => {
+    if (level === 0 && input.some(t => t === '•' || t === ':')) return;
+    const result = inspect(input);
+    if (result.error || result.value === 15n) return;
+    found.push({used:input.filter(isCard), input});
+  };
+  for (const a of hand) for (const b of hand) {
+    if (a === b) continue;
+    if (b < 0) {
+      if (a - b === 15) add([a, '+', b]);          // creuen que a + (−b) suma
+      if (a + b === 15) add([a, '−', b]);          // creuen que a − (−b) resta
+      if (a > 0 && a * -b === 15) add([a, '•', b]); // obliden el signe del producte
+    }
+    for (const c of hand) {
+      if (c === a || c === b) continue;
+      if ((a + b) * c === 15) add([a, '+', b, '•', c]);  // sumen abans de multiplicar
+      if ((a - b) * c === 15) add([a, '−', b, '•', c]);
+      if (a * (b + c) === 15) add([a, '•', b, '+', c]);
+      if (a * (b - c) === 15) add([a, '•', b, '−', c]);
+      if (a - (b + c) === 15) add([a, '−', b, '+', c]);  // agrupen restes i sumes malament
+      if (a - (b - c) === 15) add([a, '−', b, '−', c]);
+    }
+  }
+  return found.length ? found[Math.floor(Math.random() * found.length)] : null;
+}
+function rivalAttempt(hand, level) {
+  const move = cpuMove(hand, level) || (level === 2 ? simpleMove(hand) : null);
+  const mistakeRate = [.22,.16,.09][level];
+  if (Math.random() >= (move ? mistakeRate : .35)) return move;
+  return mistakeMove(hand, level) || move;
+}
+
+/* ---------- Dibuix ---------- */
+function renderExpression(box, input, suffix) {
+  if (!input.length) {
+    box.textContent = 'Cliqueu les cartes';
+    return;
+  }
+  const parts = input.map(token => {
+    const part = document.createElement('span');
+    if (isCard(token)) part.className = 'mini-card' + (token < 0 ? ' negative' : '');
+    part.textContent = isCard(token) ? symbols(token) : token;
+    return isCard(token) && token < 0 ? [document.createTextNode('('), part, document.createTextNode(')')] : [part];
+  }).flat();
+  box.replaceChildren(...parts, el('span', {textContent:suffix}));
+}
+function typesetStep(text, equals) {
+  function node(name, ...children) {
+    const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', name);
+    element.append(...children);
+    return element;
+  }
+  const input = text.match(/\d+|[√()+−•:^]/g) || [];
+  let i = 0;
+  function atom() {
+    const token = input[i++];
+    if (token === '√' && input[i] === '(') {
+      i++;
+      const inside = row();
+      if (input[i] === ')') i++;
+      return {math:node('msqrt', inside.math), tex:'\\sqrt{' + inside.tex + '}'};
+    }
+    if (token === '(') {
+      const inside = row();
+      const close = input[i] === ')' ? [node('mo', input[i++])] : [];
+      return {math:node('mrow', node('mo', '('), inside.math, ...close), tex:'(' + inside.tex + (close.length ? ')' : '')};
+    }
+    const tex = {'−':'-', '•':'\\cdot ', ':':':'};
+    return {math:node(/^\d+$/.test(token) ? 'mn' : 'mo', token), tex:tex[token] ?? token};
+  }
+  function power() {
+    const base = atom();
+    if (input[i] !== '^' || i + 1 >= input.length || input[i + 1] === ')') return base;
+    i++;
+    const exponent = power();
+    return {math:node('msup', base.math, exponent.math), tex:base.tex + '^{' + exponent.tex + '}'};
+  }
+  function row() {
+    const parts = [];
+    while (i < input.length && input[i] !== ')') parts.push(power());
+    return {math:node('mrow', ...parts.map(part => part.math)), tex:parts.map(part => part.tex).join('')};
+  }
+  const parts = [];
+  while (i < input.length) parts.push(input[i] === ')' ? atom() : row());
+  const mathRow = node('mrow', ...(equals ? [node('mo', '=')] : []), ...parts.map(part => part.math));
+  const source = node('annotation', (equals ? '=' : '') + parts.map(part => part.tex).join(''));
+  source.setAttribute('encoding', 'application/x-tex');
+  return node('math', node('semantics', mathRow, source));
+}
+function showSteps(input, steps, result, done) {
+  const board = byId('steps');
+  const stage = el('div', {class:'resolve-stage'});
+  const history = el('div', {class:'resolve-history'});
+  board.replaceChildren(stage, history);
+  board.hidden = false;
+  const parts = items => items.map(({text}) => el('span', {textContent:text}));
+  function log(text, math = false, equals = false) {
+    const row = el('p', {class:'step'});
+    if (math) row.append(typesetStep(text, equals));
+    else row.textContent = text;
+    history.append(row);
+  }
+  function animateStep(index) {
+    const step = steps[index];
+    if (!step) {
+      log(result);
+      later(1250, done);
+      return;
+    }
+    const group = el('span', {class:'merge-group'}, parts(step.group));
+    stage.replaceChildren(...parts(step.before), group, ...parts(step.after));
+    later(460, () => {
+      const bounds = group.getBoundingClientRect();
+      const center = bounds.left + bounds.width / 2;
+      for (const part of group.children) {
+        const rect = part.getBoundingClientRect();
+        part.style.setProperty('--merge-distance', (center - rect.left - rect.width / 2) + 'px');
+      }
+      group.classList.add('is-folding');
+      later(reducedMotion.matches ? 0 : 480, () => {
+        const [value] = parts([step.replacement]);
+        value.className = 'merge-value';
+        group.replaceWith(value);
+        log(step.line, true, true);
+        later(720, () => animateStep(index + 1));
+      });
+    });
+  }
+  stage.replaceChildren(...input.map(token => {
+    const item = el('span', {textContent:isCard(token) ? cardText(token) : token});
+    if (isCard(token)) item.className = 'mini-card' + (token < 0 ? ' negative' : '');
+    return item;
+  }));
+  log(format(input), true);
+  later(420, () => animateStep(0));
+}
+function renderTable() {
+  const shown = state?.shown || [];
+  const enemy = (state?.cpu || []).filter(card => !shown.includes(card));
+  const shownRow = byId('rivalShown');
+  shownRow.hidden = !shown.length;
+  shownRow.replaceChildren(...shown.map(n => {
+    const card = cardEl(n);
+    card.style.setProperty('--tilt', (((n * 37) % 9 + 9) % 9 - 4) + 'deg');
+    return card;
+  }));
+  byId('opponentLabel').textContent = state ? 'Bit i Byte · ' + enemy.length + ' cartes' : 'Bit i Byte';
+  const middle = Math.ceil(enemy.length / 2);
+  for (const [id, cards] of [['rivalLeft', enemy.slice(0, middle)], ['rivalRight', enemy.slice(middle)]]) {
+    byId(id).replaceChildren(...cards.map((n, i) => {
+      const back = el('span', {class:'back'});
+      back.dataset.card = n;
+      back.style.setProperty('--fan', (i - (cards.length - 1) / 2) * 7 + 'deg');
+      return back;
+    }));
+  }
+  byId('round').textContent = state ? 'Ronda ' + Math.min(ROUNDS, Math.max(1, state.humanTurns)) + ' de ' + ROUNDS : 'Partida de ' + ROUNDS + ' rondes';
+  byId('deckCount').textContent = state?.deck.length ?? 31;
+  byId('score').textContent = points(state?.score ?? 0);
+  byId('cpuScore').textContent = state?.cpuScore ?? 0;
+  const selected = tokens.filter(isCard);
+  byId('hand').replaceChildren(...(state?.human || []).map(n => {
+    const card = cardEl(n, 'button');
+    if (n === state.drawn) card.classList.add('drawn');
+    if (selected.includes(n)) card.classList.add('used');
+    card.disabled = phase !== 'write' || selected.includes(n);
+    card.onclick = () => add(n);
+    return card;
+  }));
+  renderExpression(byId('expression'), tokens, '= ?');
+  for (const bonus of BONUSES) {
+    document.querySelector('[data-bonus="' + bonus.id + '"]').classList.toggle('on', bonus.test(tokens));
+  }
+  byId('errorCount').textContent = state ? 'Errades: ' + state.errors + ' · ' + (3 - state.errors % 3) + ' fins al pròxim −1' : '';
+  byId('undo').disabled = byId('clear').disabled = !tokens.length;
+  byId('submit').disabled = !selected.length;
+  byId('hint').disabled = !state || phase !== 'write' || !state.human.length || state.score < hintCost ||
+    (state.hintSteps !== null && state.hintIndex >= state.hintSteps.length);
+}
+function renderPhase(next, title, explanation, seconds = 0) {
+  phase = next;
+  document.body.dataset.phase = next;
+  if (next === 'idle') hideDialogue();
+  heading.textContent = title;
+  message.textContent = explanation;
+  const playing = next !== 'idle' && next !== 'end';
+  byId('levels').hidden = playing;
+  byId('restart').hidden = !playing;
+  byId('pauseGame').hidden = !playing;
+  byId('openTutorial').hidden = playing;
+  byId('editor').hidden = next !== 'write';
+  byId('review').hidden = next !== 'review';
+  byId('rivalControls').hidden = next !== 'cpu';
+  if (next !== 'write' && next !== 'checking') byId('hintText').textContent = '';
+  if (state) {
+    const empty = !state.human.length;
+    byId('submit').hidden = empty;
+    byId('noPlay').textContent = empty ? 'Passa el torn' : 'No es pot fer +15';
+  }
+  byId('clock').hidden = !seconds && next !== 'cpu';
+  deadline = seconds ? gameNow() + seconds * 1000 : 0;
+  renderTable();
+  tick();
+}
+function tick() {
+  if (pausedAt !== null) return;
+  const rival = phase === 'cpu';
+  const activeDeadline = rival ? rivalDeadline : deadline;
+  if (!activeDeadline) return;
+  const remaining = Math.max(0, Math.ceil((activeDeadline - gameNow()) / 1000));
+  const clock = byId('clock');
+  clock.textContent = remaining + ' s';
+  clock.classList.toggle('urgent', remaining <= 10);
+  if (!rival && !remaining && phase === 'write') {
+    sounds.error();
+    say('timeout');
+    endHuman('Us heu quedat sense temps! Ara juguen els robots.', {title:'Temps esgotat!', pause:2100});
+  }
+}
+function canAct(expected) {
+  if (pausedAt !== null || phase !== expected) return false;
+  tick();
+  return phase === expected;
+}
+function setMood(mood) {
+  byId('opponents').dataset.mood = mood;
+}
+
+/* ---------- Efectes ---------- */
+let soundOn = store('mes15-so') !== 'off';
+let audio;
+function tone(freqs, {type = 'triangle', step = .11, length = .2, volume = .08} = {}) {
+  if (!soundOn) return;
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const start = audio.currentTime;
+    freqs.forEach((freq, i) => {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      const t = start + i * step;
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + .02);
+      gain.gain.exponentialRampToValueAtTime(.0001, t + length);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + length + .03);
+    });
+  } catch {}
+}
+const sounds = {
+  win: () => tone([523, 659, 784, 1047]),
+  error: () => tone([233, 196], {type:'square', step:.14, volume:.03}),
+  rival: () => tone([392, 494, 587], {volume:.05}),
+  tap: () => tone([170, 110], {type:'sine', step:.035, length:.09, volume:.09}),
+  fanfare: () => tone([523, 659, 784, 659, 784, 1047], {step:.14, length:.3}),
+};
+function updateSoundButton() {
+  byId('sound').textContent = soundOn ? '🔊 So' : '🔇 So';
+  byId('sound').setAttribute('aria-pressed', soundOn);
+}
+function confetti(x, y, count = 60) {
+  if (reducedMotion.matches) return;
+  const colors = ['#ffd872', '#ff8b6b', '#7fe0c4', '#9fb7ff', '#fff2d5', '#eb9e57'];
+  for (let i = 0; i < count; i++) {
+    const piece = el('i', {class:'confetti'});
+    Object.assign(piece.style, {left:x + 'px', top:y + 'px', background:colors[i % colors.length]});
+    document.body.append(piece);
+    const angle = Math.random() * Math.PI * 2, distance = 80 + Math.random() * 220;
+    const dx = Math.cos(angle) * distance, dy = Math.sin(angle) * distance - 120;
+    piece.animate([
+      {transform:'translate(0,0) rotate(0deg)', opacity:1},
+      {transform:`translate(${dx}px,${dy}px) rotate(${360 * Math.random()}deg)`, opacity:1, offset:.55},
+      {transform:`translate(${dx * 1.15}px,${dy + 280}px) rotate(${720 * Math.random()}deg)`, opacity:0}
+    ], {duration:1300 + Math.random() * 700, easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish = () => piece.remove();
+  }
+}
+function celebrate(score, who = 'human') {
+  const toast = el('div', {class:'toast' + (who === 'cpu' ? ' rival' : ''), 'aria-hidden':'true'},
+    el('strong', {textContent:who === 'cpu' ? 'Bit i Byte fan +15' : '+15!'}),
+    el('span', {class:'line'}, score.cards + (score.cards === 1 ? ' carta' : ' cartes') + ' ', el('b', {textContent:'+' + score.base})),
+    score.extras.map(bonus => el('span', {class:'line'}, '★ ' + bonus.label + ' ', el('b', {textContent:'+' + bonus.points}))),
+    el('span', {class:'total', textContent:'Total: +' + score.total + ' punts'}));
+  document.body.append(toast);
+  setTimeout(() => toast.remove(), 2500);
+  if (who === 'cpu') {
+    sounds.rival();
+    return;
+  }
+  sounds.win();
+  confetti(innerWidth / 2, innerHeight * .4);
+}
+function floatDelta(target, text, bad) {
+  const rect = target.getBoundingClientRect();
+  const tag = el('span', {class:'float-delta' + (bad ? ' bad' : ''), textContent:text});
+  Object.assign(tag.style, {left:rect.left + rect.width / 2 + 'px', top:rect.top - 6 + 'px'});
+  document.body.append(tag);
+  tag.animate([{transform:'translate(-50%,0)', opacity:1}, {transform:'translate(-50%,-44px)', opacity:0}],
+    {duration:reducedMotion.matches ? 900 : 1400, easing:'ease-out'}).onfinish = () => tag.remove();
+  if (!reducedMotion.matches) target.animate([{transform:'scale(1)'}, {transform:'scale(1.3)'}, {transform:'scale(1)'}], {duration:450});
+}
+function addScore(delta) {
+  const before = state.score;
+  state.score = Math.max(0, before + delta);
+  const actual = state.score - before;
+  renderTable();
+  if (actual) floatDelta(byId('score'), (actual > 0 ? '+' : '−') + points(Math.abs(actual)), actual < 0);
+}
+function addCpuScore(delta) {
+  state.cpuScore += delta;
+  renderTable();
+  floatDelta(byId('cpuScore'), '+' + delta);
+}
+
+/* ---------- Temps i animacions ---------- */
+function schedule(job) {
+  job.timer = setTimeout(() => {
+    if (pausedAt !== null || !jobs.delete(job)) return;
+    job.callback();
+  }, Math.max(0, job.due - gameNow()));
+}
+function later(ms, callback) {
+  const job = {due:gameNow() + ms, callback};
+  jobs.add(job);
+  if (pausedAt === null) schedule(job);
+}
+function cancelJobs() {
+  for (const job of jobs) clearTimeout(job.timer);
+  jobs.clear();
+}
+function pauseGame() {
+  if (!state || phase === 'end' || pausedAt !== null) return;
+  pausedAt = performance.now();
+  for (const job of jobs) clearTimeout(job.timer);
+  for (const tile of flights) tile.getAnimations().forEach(animation => animation.pause());
+  document.body.dataset.paused = 'true';
+  document.querySelector('main').inert = true;
+  byId('pauseScreen').hidden = false;
+  byId('resumeGame').focus();
+}
+function resumeGame() {
+  if (pausedAt === null) return;
+  pausedDuration += performance.now() - pausedAt;
+  pausedAt = null;
+  for (const job of jobs) schedule(job);
+  for (const tile of flights) tile.getAnimations().forEach(animation => animation.play());
+  delete document.body.dataset.paused;
+  document.querySelector('main').inert = false;
+  byId('pauseScreen').hidden = true;
+  byId('pauseGame').focus();
+  tick();
+}
+function cardNode(side, n) {
+  const zones = side === 'human' ? ['hand'] : ['rivalShown', 'rivalLeft', 'rivalRight'];
+  for (const zone of zones) {
+    const node = byId(zone).querySelector('[data-card="' + n + '"]');
+    if (node) return node;
+  }
+}
+function thump(node) {
+  if (!node || reducedMotion.matches) return;
+  node.classList.remove('thump');
+  void node.offsetWidth;
+  node.classList.add('thump');
+  sounds.tap();
+}
+function fly(from, to, {face, delay = 0, hideTarget = false, origin, flip = false, onLand} = {}) {
+  if (reducedMotion.matches || (!from && !origin) || !to) return;
+  const start = origin || from.getBoundingClientRect(), end = to.getBoundingClientRect();
+  const tile = el('div', {'aria-hidden':'true', class:'flight ' + (face === undefined ? 'back' : 'face' + (face < 0 ? ' negative' : ''))});
+  if (face !== undefined) {
+    tile.textContent = symbols(face);
+    tile.dataset.mark = face < 0 ? '♦' : face > 0 ? '♠' : '○';
+  }
+  const width = Math.max(start.width, 22), height = Math.max(start.height, 30);
+  Object.assign(tile.style, {left:start.left + 'px', top:start.top + 'px', width:width + 'px', height:height + 'px'});
+  const x = end.left + (end.width - width) / 2 - start.left;
+  const y = end.top + (end.height - height) / 2 - start.top;
+  if (hideTarget) to.classList.add('in-flight');
+  document.body.append(tile);
+  flights.add(tile);
+  const animation = tile.animate([
+    {opacity:flip ? 1 : .65, transform:flip ? 'perspective(380px) rotateY(88deg) scale(.8)' : 'scale(.9)'},
+    {opacity:1, transform:'translate(' + x * .55 + 'px,' + (y * .55 - 22) + 'px) rotate(13deg)', offset:.56},
+    {opacity:hideTarget ? 1 : .15, transform:'translate(' + x + 'px,' + y + 'px) scale(.83)'}
+  ], {duration:420, delay, fill:'both', easing:'ease-out'});
+  animation.onfinish = () => {
+    if (hideTarget) to.classList.remove('in-flight');
+    tile.remove();
+    flights.delete(tile);
+    onLand?.();
+  };
+}
+
+/* ---------- Flux de la partida ---------- */
+function openingCombo(cards, level, required) {
+  const eligible = combo => required === undefined || combo.includes(required);
+  for (const a of cards) for (const b of cards) {
+    if (a === b) continue;
+    if (level === 0) {
+      if ((a + b === 15 || a - b === 15) && eligible([a,b])) return [a,b];
+      continue;
+    }
+    const products = [];
+    if (Math.abs(a) > 1 && Math.abs(b) > 1) products.push(a * b);
+    if (Math.abs(b) > 1 && a % b === 0) products.push(a / b);
+    for (const value of products) {
+      if (value === 15 && eligible([a,b])) return [a,b];
+      for (const c of cards) {
+        if (c === a || c === b || c === 0) continue;
+        if ((value + c === 15 || value - c === 15 || c - value === 15) && eligible([a,b,c])) return [a,b,c];
+      }
+    }
+  }
+  return null;
+}
+function dealHuman(deck, level) {
+  if (level === 2 || Math.random() >= .94) return deck.splice(0,5);
+  const combo = openingCombo(deck, level);
+  if (!combo) return deck.splice(0,5);
+  for (const card of combo) deck.splice(deck.indexOf(card), 1);
+  return shuffled([...combo, ...deck.splice(0, 5 - combo.length)]);
+}
+function drawHuman() {
+  const {human, deck, level, humanTurns} = state;
+  if (level < 2 && humanTurns <= 3 && Math.random() < .9 && !openingCombo(human, level)) {
+    const index = deck.findIndex(card => openingCombo([...human, card], level, card));
+    if (index >= 0) {
+      const [card] = deck.splice(index, 1);
+      human.push(card);
+      return card;
+    }
+  }
+  return draw(human);
+}
+function draw(hand) {
+  const card = state.deck.pop();
+  if (card !== undefined) hand.push(card);
+  return card;
+}
+function clearGame() {
+  cancelJobs();
+  completeRival = null;
+  rivalDeadline = 0;
+  pausedDuration = 0;
+  for (const tile of flights) tile.remove();
+  flights.clear();
+  clearInterval(clockInterval);
+  state = null;
+  tokens = [];
+  reviewMove = null;
+  byId('steps').hidden = true;
+  byId('steps').replaceChildren();
+  feedback.textContent = '';
+  byId('last').textContent = 'Aquí veureu l’última jugada dels robots.';
+  setMood('idle');
+  hideDialogue();
+}
+function startGame(level) {
+  clearGame();
+  lastLevel = level;
+  const deck = shuffled(Array.from({length:31}, (_, i) => i - 15));
+  state = {human:dealHuman(deck, level), cpu:deck.splice(0,5), deck, level,
+    score:0, cpuScore:0, errors:0, reviewPoints:0, hintSteps:null, hintIndex:0, drawn:undefined,
+    humanTurns:0, cpuTurns:0, shown:[],
+    stats:{plays:0, cards:0, bonus:0, best:null, hints:0, reviewsOk:0, reviews:0, noPlayOk:0, cpuPlays:0}};
+  clockInterval = setInterval(tick, 100);
+  renderPhase('deal', 'Repartint les cartes…', 'Cinc cartes per a cada parella.');
+  state.human.forEach((card, i) => {
+    fly(byId('deck'), cardNode('human', card), {face:card, delay:i*160, hideTarget:true});
+    fly(byId('deck'), cardNode('cpu', state.cpu[i]), {delay:i*160+80, hideTarget:true});
+  });
+  later(reducedMotion.matches ? 50 : 1260, humanTurn);
+}
+function humanTurn() {
+  tokens = [];
+  state.hintSteps = null;
+  state.hintIndex = 0;
+  byId('hintText').textContent = '';
+  setMood('idle');
+  if (state.humanTurns && Math.random() < .45) say('turn');
+  state.drawn = state.humanTurns++ ? drawHuman() : undefined;
+  const intro = 'Ronda ' + state.humanTurns + ' de ' + ROUNDS + '. ';
+  if (state.drawn === undefined) {
+    const prompt = !state.human.length ? 'No us queden cartes. Passeu el torn.' :
+      state.humanTurns === 1 ? 'Feu +15 amb les vostres cinc cartes, o digueu que no es pot.' :
+      'El munt és buit. Feu +15 amb les cartes que teniu.';
+    renderPhase('write', 'El vostre torn', intro + prompt, TURN_SECONDS);
+    return;
+  }
+  renderPhase('draw', 'El vostre torn', 'Robeu una carta…');
+  fly(byId('deck'), cardNode('human', state.drawn), {face:state.drawn, hideTarget:true});
+  later(reducedMotion.matches ? 0 : 430, () => {
+    renderPhase('write', 'El vostre torn', intro + 'Heu robat el ' + symbols(state.drawn) + '. Podeu fer +15?', TURN_SECONDS);
+  });
+}
+const LINES = {
+  start:['L|Pensant…', 'R|Carregant cervell… 12 %…', 'L|Silenci, que estem calculant!', 'R|Hora d’escalfar els circuits!'],
+  think:['R|I si combinem aquestes dues…?', 'L|Hauríem de canviar l’ordre?', 'R|A veure si ens dona quinze…',
+    'L|Calculant… calculant… se m’escalfen els xips!', 'R|Un moment, que reinicio el cervell.',
+    'L|Vaig fer un curs de mates en línia. Va durar 3 segons.', 'R|Els nombres negatius em fan pessigolles.',
+    'L|I si dividim per zero…? No, no, NO!', 'R|Menys per menys fa més… o era al revés?',
+    'L|Necessito una actualització urgent.', 'R|Paciència, que funciono amb piles.', 'L|Byte, deixa de mirar les seves cartes!',
+    'R|Bit, tens la mà plena de nombres estranys.', 'L|Primer multipliquem, després sumem… crec.'],
+  found:['R|Crec que ja la tenim!', 'L|Eureka! Bé… potser.', 'R|Aquesta és bona, segur. Gairebé segur.', 'L|Preparats per al nostre gran moment!'],
+  noMove:['R|Provem una última combinació…', 'L|Error 404: jugada no trobada.', 'R|Aquestes cartes no col·laboren gens.', 'L|Hmm… ni amb calculadora.'],
+  robotsScore:['L|Bip bip! Punts per a nosaltres!', 'R|Som calculadores amb potes!', 'L|Ho sabia! Bé, ho sospitava.', 'R|Choca aquesta pinça, Bit!'],
+  robotsWrong:['R|Ups… se’ns ha creuat un cable.', 'L|Ha estat culpa del Byte.', 'R|Ha estat culpa del Bit!', 'L|Era una prova per veure si estàveu atents!', 'R|Necessitem oli per als engranatges…'],
+  robotsPass:['L|Passem. Estem en mode estalvi d’energia.', 'R|Avui no és el nostre dia… ni la nostra hora.', 'L|Aquestes cartes són de fireta!'],
+  turn:['L|Us toca! No mireu les nostres cartes, eh?', 'R|Bona sort! Però no gaire.', 'L|A veure què sabeu fer, humans!', 'R|Us vigilo… amb els meus sensors.'],
+  humanScore:['L|Com ho heu fet tan ràpid?!', 'R|Uau! Em vull actualitzar com vosaltres.', 'L|Això no sortia a les meves instruccions…', 'R|Gran jugada. Ho guardo a la memòria.', 'L|Bip… bip… estic impressionat.'],
+  humanError:['R|Uix! Gairebé!', 'L|Compte amb la jerarquia, que és traïdora!', 'R|Tranquils, a nosaltres també ens passa.', 'L|Hehe, ho he vist!'],
+  noPlayOk:['L|Bona vista! Jo tampoc no hi veia res.', 'R|Ben pensat. Mitja galeta per a vosaltres.'],
+  noPlayWrong:['L|Hi havia una jugada amagada… i no la direm!', 'R|Jo l’he vista! Bé, el meu sensor l’ha vista.'],
+  timeout:['R|Tic-tac, tic-tac… s’ha acabat el temps!', 'L|Us heu adormit? Jo mai no dormo.'],
+};
+let dialogueTimer, lastLine;
+function hideDialogue() {
+  clearTimeout(dialogueTimer);
+  byId('rivalDialogue').hidden = true;
+  byId('rivalDialogue').textContent = '';
+}
+function rivalSays(text, speaker, ms = 0) {
+  const dialogue = byId('rivalDialogue');
+  clearTimeout(dialogueTimer);
+  dialogue.dataset.speaker = speaker;
+  dialogue.textContent = text;
+  dialogue.hidden = false;
+  if (ms) dialogueTimer = setTimeout(hideDialogue, ms);
+}
+function say(kind, ms = 3500) {
+  const pool = LINES[kind];
+  let line;
+  do line = pool[Math.floor(Math.random() * pool.length)]; while (pool.length > 1 && line === lastLine);
+  lastLine = line;
+  const left = line[0] === 'L';
+  rivalSays((left ? 'Bit: ' : 'Byte: ') + line.slice(2), left ? 'left' : 'right', ms);
+}
+function afterCpu() {
+  if (!finishIfNeeded()) humanTurn();
+}
+function cpuTurn() {
+  tokens = [];
+  state.drawn = undefined;
+  setMood('idle');
+  const card = state.cpuTurns++ ? draw(state.cpu) : undefined;
+  const move = rivalAttempt(state.cpu, state.level);
+  const size = move ? move.used.length : 0;
+  const seconds = !move ? 10 + Math.random() * 5 : size === 1 ? 3 + Math.random() * 2 :
+    size === 2 ? 5 + Math.random() * 3 : 8 + Math.random() * 4;
+  rivalDeadline = gameNow() + seconds * 1000;
+  renderPhase('cpu', 'Torn d’en Bit i en Byte', 'Els robots estan pensant…');
+  say('start', 0);
+  if (card !== undefined) fly(byId('deck'), cardNode('cpu', card), {hideTarget:true});
+  [3, 6.3].forEach(time => { if (time < seconds - 2.5) later(time * 1000, () => say('think', 0)); });
+  later(Math.max(1.2, seconds - 2) * 1000, () => say(move ? 'found' : 'noMove', 0));
+  completeRival = () => {
+    completeRival = null;
+    rivalDeadline = 0;
+    cancelJobs();
+    if (!move) {
+      byId('last').textContent = 'En Bit i en Byte passen el torn.';
+      renderPhase('pass', 'Els robots passen', 'No han trobat cap jugada.');
+      setMood('sad');
+      say('robotsPass');
+      later(1300, afterCpu);
+      return;
+    }
+    reviewMove = move;
+    byId('last').textContent = 'Els robots proposen una jugada.';
+    const origins = move.used.map(n => cardNode('cpu', n)?.getBoundingClientRect());
+    state.shown = move.used;
+    renderPhase('reveal', 'Els robots mostren les cartes', '');
+    move.used.forEach((n, i) => {
+      const target = cardNode('cpu', n);
+      fly(null, target, {origin:origins[i], face:n, delay:i*110, hideTarget:true, flip:true, onLand:() => thump(target)});
+    });
+    later(reducedMotion.matches ? 0 : 700 + (move.used.length - 1)*110, () => {
+      renderPhase('review', 'Reviseu la jugada dels robots', 'Aquesta operació dona +15? Compte amb la jerarquia de les operacions!');
+      renderExpression(byId('rivalExpression'), move.input, '= 15?');
+    });
+  };
+  later(seconds * 1000, completeRival);
+}
+function judgeRival(answer) {
+  if (!canAct('review') || !reviewMove) return;
+  const move = reviewMove;
+  reviewMove = null;
+  const check = inspect(move.input);
+  const valid = check.value === 15n;
+  const correct = answer === valid;
+  state.stats.reviews++;
+  if (!correct) {
+    addScore(-1);
+    sounds.error();
+    feedback.textContent = 'Heu valorat malament la jugada. −1 punt.';
+  } else {
+    state.stats.reviewsOk++;
+    if (state.reviewPoints < 2) {
+      state.reviewPoints++;
+      addScore(1);
+      feedback.textContent = 'Heu valorat bé la jugada. +1 punt!';
+    } else {
+      feedback.textContent = 'Heu valorat bé la jugada. Ja teniu els 2 punts de revisió d’aquesta partida.';
+    }
+  }
+  renderPhase('checking', 'Comprovant la jugada dels robots', '');
+  const score = scorePlay(move.input);
+  const result = check.error ?? (valid ? 'Dona +15. Jugada correcta: ' + describeScore(score) + '.' : 'Dona ' + signed(check.value) + '. La jugada és incorrecta.');
+  showSteps(move.input, check.steps, result, () => {
+    byId('steps').hidden = true;
+    if (!valid) {
+      byId('last').textContent = 'Robots · ' + format(move.input) + ' ≠ 15 ✗';
+      const back = move.used.map(n => cardNode('cpu', n)?.getBoundingClientRect());
+      state.shown = [];
+      setMood('sad');
+      say('robotsWrong');
+      renderPhase('pass', 'Els robots s’han equivocat', 'Es tornen a quedar les cartes.');
+      move.used.forEach((n, i) => fly(null, cardNode('cpu', n), {origin:back[i], delay:i*60, hideTarget:true}));
+      later(1100, afterCpu);
+      return;
+    }
+    byId('last').textContent = 'Robots · ' + format(move.input) + ' = 15 · +' + score.total + ' punts';
+    setMood('happy');
+    say('robotsScore');
+    celebrate(score, 'cpu');
+    state.stats.cpuPlays++;
+    animateDiscard('cpu', move.used, () => {
+      state.cpu = state.cpu.filter(n => !move.used.includes(n));
+      state.shown = [];
+      addCpuScore(score.total);
+      later(900, afterCpu);
+    });
+  });
+}
+function animateDiscard(side, used, complete) {
+  const human = side === 'human';
+  renderPhase('discard', human ? 'Jugada correcta!' : 'Els robots han fet +15!', human ? 'Les cartes van a la taula…' : 'Les cartes van a la pila…');
+  const toPile = () => {
+    used.forEach((n, i) => {
+      const card = byId('rivalShown').querySelector('[data-card="' + n + '"]');
+      fly(card, byId(side + 'Discard'), {face:n, delay:i*80});
+      if (card && !reducedMotion.matches) card.classList.add('in-flight');
+    });
+    later(reducedMotion.matches ? 0 : 460 + used.length*80, () => {
+      state.shown = [];
+      complete();
+    });
+  };
+  if (!human) {
+    later(300, toPile);
+    return;
+  }
+  const origins = used.map(n => cardNode('human', n)?.getBoundingClientRect());
+  state.human = state.human.filter(n => !used.includes(n));
+  state.shown = [...used];
+  renderTable();
+  used.forEach((n, i) => {
+    const target = byId('rivalShown').querySelector('[data-card="' + n + '"]');
+    fly(null, target, {origin:origins[i], face:n, delay:i*110, hideTarget:true, onLand:() => thump(target)});
+  });
+  later(reducedMotion.matches ? 400 : 520 + used.length*110 + 700, toPile);
+}
+function finishIfNeeded() {
+  const outOfCards = !state.deck.length && !state.human.length && !state.cpu.length;
+  if (state.cpuTurns < ROUNDS && !outOfCards) return false;
+  clearInterval(clockInterval);
+  state.drawn = undefined;
+  const diff = state.score - state.cpuScore;
+  const title = diff > 0 ? 'Heu guanyat!' : diff < 0 ? 'Guanyen en Bit i en Byte' : 'Empat!';
+  renderPhase('end', title, 'Partida acabada: vosaltres ' + points(state.score) + ' punts, robots ' + state.cpuScore + '.');
+  setMood(diff > 0 ? 'sad' : diff < 0 ? 'happy' : 'idle');
+  later(reducedMotion.matches ? 0 : 700, () => showEnd(title, diff));
+  return true;
+}
+function endHuman(note, {used = [], gain = 0, pause = 1600, title = 'Final del vostre torn'} = {}) {
+  deadline = 0;
+  if (gain) addScore(gain);
+  const complete = () => {
+    state.human = state.human.filter(n => !used.includes(n));
+    tokens = [];
+    if (!finishIfNeeded()) cpuTurn();
+  };
+  if (used.length) {
+    feedback.textContent = note;
+    animateDiscard('human', used, complete);
+    return;
+  }
+  feedback.textContent = '';
+  renderPhase('pass', title, note);
+  later(pause, complete);
+}
+function showEnd(title, diff) {
+  const stats = state.stats;
+  byId('endTitle').textContent = title;
+  byId('endSubtitle').textContent = 'Nivell ' + LEVELS[state.level] + ' · ' + ROUNDS + ' rondes';
+  byId('endHuman').textContent = points(state.score);
+  byId('endCpu').textContent = state.cpuScore;
+  byId('endHumanBox').classList.toggle('winner', diff > 0);
+  byId('endCpuBox').classList.toggle('winner', diff < 0);
+  const lines = [
+    'Jugades de +15: ' + stats.plays + ' (' + stats.cards + ' cartes descartades)',
+    'Punts de bonificació: ' + stats.bonus,
+    'Revisions encertades: ' + stats.reviewsOk + ' de ' + stats.reviews,
+    'Errades: ' + state.errors + ' · Pistes: ' + stats.hints,
+  ];
+  if (stats.noPlayOk) lines.push('«No es pot fer +15» encertats: ' + stats.noPlayOk);
+  byId('endStats').replaceChildren(...lines.map(text => el('li', {textContent:text})));
+  const best = byId('endBest');
+  best.replaceChildren();
+  if (stats.best) {
+    const expression = el('output', {class:'expression'});
+    renderExpression(expression, stats.best.input, '= 15');
+    best.append(el('p', {textContent:'La vostra millor jugada (+' + stats.best.total + ' punts):'}), expression);
+  }
+  byId('endScreen').hidden = false;
+  document.querySelector('main').inert = true;
+  byId('playAgain').focus();
+  if (diff > 0) {
+    sounds.fanfare();
+    confetti(innerWidth / 2, innerHeight * .3, 120);
+  }
+}
+function closeEnd() {
+  byId('endScreen').hidden = true;
+  document.querySelector('main').inert = false;
+}
+
+/* ---------- Accions del jugador ---------- */
+function add(token) {
+  if (!canAct('write')) return;
+  if (isCard(token) && (!state.human.includes(token) || tokens.includes(token))) return;
+  const origin = isCard(token) ? cardNode('human', token)?.getBoundingClientRect() : null;
+  tokens.push(token === '√' ? '√(' : token);
+  feedback.textContent = '';
+  renderTable();
+  if (isCard(token)) {
+    const target = [...byId('expression').querySelectorAll('.mini-card')].at(-1);
+    target?.classList.add('picked');
+    fly(null, target, {origin, face:token, hideTarget:true});
+  }
+}
+function hintSteps(hand) {
+  if (hand.includes(15)) return ['Mireu bé les vostres cartes: n’hi ha una que ja és una jugada tota sola!'];
+  const move = simpleMove(hand);
+  if (!move || move.used.length < 2) return [];
+  const nextOperation = op => op === '+' ? 'sumeu-hi una carta' : 'resteu-li una carta';
+  const hints = ['Comenceu amb la carta ' + symbols(move.input[0]) + ' i ' + nextOperation(move.input[1]) + '.'];
+  for (let i = 2; i < move.input.length - 1; i += 2) {
+    const card = 'En aquest pas, la carta és ' + symbols(move.input[i]) + '.';
+    const more = i + 2 < move.input.length - 1 ? ' Ara ' + nextOperation(move.input[i + 1]) + '.' : '';
+    hints.push(card + more);
+  }
+  return hints;
+}
+
+byId('pauseGame').onclick = pauseGame;
+byId('resumeGame').onclick = resumeGame;
+byId('speedUp').onclick = () => {
+  if (canAct('cpu')) completeRival?.();
+};
+byId('levels').querySelectorAll('[data-level]').forEach(button => {
+  button.onclick = () => {
+    startGame(Number(button.dataset.level));
+  };
+});
+byId('restart').onclick = () => {
+  clearGame();
+  renderPhase('idle', 'A punt per jugar?', 'Trieu la dificultat per començar la partida.');
+};
+byId('sound').onclick = () => {
+  soundOn = !soundOn;
+  store('mes15-so', soundOn ? 'on' : 'off');
+  updateSoundButton();
+  if (soundOn) sounds.win();
+};
+byId('noPlay').onclick = () => {
+  if (!canAct('write')) return;
+  const count = state.human.length;
+  if (!count) return endHuman('Heu passat el torn.');
+  if (count <= 2) return endHuman('Heu passat el torn. Amb 2 cartes o menys no es guanyen els 0,5 punts.', {pause:2600});
+  if (easyMove(state.human)) {
+    sounds.error();
+    say('noPlayWrong');
+    return endHuman('Compte! Sí que hi havia una jugada fàcil, de 3 cartes o menys. Aquesta vegada no hi ha punts.', {pause:3000});
+  }
+  state.stats.noPlayOk++;
+  say('noPlayOk');
+  sounds.rival();
+  endHuman('Ben vist! No hi havia cap jugada fàcil (de 3 cartes o menys). +0,5 punts.', {gain:.5, pause:2600});
+};
+byId('keys').querySelectorAll('[data-op]').forEach(button => button.onclick = () => add(button.dataset.op));
+byId('undo').onclick = () => {
+  if (!canAct('write')) return;
+  tokens.pop();
+  feedback.textContent = '';
+  renderTable();
+};
+byId('clear').onclick = () => {
+  if (!canAct('write')) return;
+  tokens = [];
+  feedback.textContent = '';
+  renderTable();
+};
+byId('hint').onclick = () => {
+  if (!canAct('write') || !state.human.length) return;
+  state.hintSteps ??= hintSteps(state.human);
+  if (!state.hintSteps.length) {
+    byId('hintText').textContent = 'No hi ha cap pista de sumes i restes per a aquestes cartes. No us hem tret cap punt.';
+    renderTable();
+    return;
+  }
+  if (state.hintIndex >= state.hintSteps.length || state.score < hintCost) return;
+  state.hintIndex++;
+  state.stats.hints++;
+  addScore(-hintCost);
+  byId('hintText').textContent = state.hintSteps.slice(0, state.hintIndex).join(' ') +
+    (state.hintIndex >= state.hintSteps.length && state.hintSteps.length > 1 ? ' La darrera carta l’heu de trobar vosaltres!' : '');
+  renderTable();
+};
+byId('reviewYes').onclick = () => judgeRival(true);
+byId('reviewNo').onclick = () => judgeRival(false);
+byId('submit').onclick = () => {
+  if (!canAct('write') || !tokens.some(isCard)) return;
+  const remaining = Math.max(0, deadline - gameNow());
+  const check = inspect(tokens);
+  const valid = check.value === 15n;
+  const used = tokens.filter(isCard);
+  const score = scorePlay(tokens);
+  let penalty = false;
+  if (!valid) {
+    state.errors++;
+    penalty = state.errors % 3 === 0;
+  }
+  feedback.textContent = '';
+  renderPhase('checking', 'Comprovant l’operació', 'El temps està aturat.');
+  const result = valid ? '+15! ' + describeScore(score) + ' → +' + score.total + ' punts.'
+    : (check.error ?? 'El resultat és ' + signed(check.value) + '. Ha de donar +15.') + (penalty ? ' −1 punt per tres errades.' : '');
+  showSteps(tokens, check.steps, result, () => {
+    byId('steps').hidden = true;
+    if (valid) {
+      const stats = state.stats;
+      stats.plays++;
+      stats.cards += used.length;
+      stats.bonus += score.total - score.base;
+      if (!stats.best || score.total > stats.best.total) stats.best = {input:[...tokens], total:score.total};
+      setMood('sad');
+      say('humanScore');
+      celebrate(score);
+      addScore(score.total);
+      endHuman(format(tokens) + ' = 15 ✓  +' + score.total + ' punts', {used});
+      return;
+    }
+    sounds.error();
+    say('humanError');
+    if (penalty) addScore(-1);
+    feedback.textContent = result;
+    renderPhase('write', 'Corregiu l’operació', 'Podeu editar la vostra jugada.', Math.max(remaining / 1000, .5));
+  });
+};
+const keyMap = {'+':'+', '-':'−', '*':'•', '.':'•', 'x':'•', 'X':'•', '/':':', ':':':', '(':'(', ')':')', '^':'^'};
+document.addEventListener('keydown', event => {
+  if (phase !== 'write' || pausedAt !== null || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!byId('tutorial').hidden || !byId('endScreen').hidden) return;
+  if (keyMap[event.key]) {
+    event.preventDefault();
+    add(keyMap[event.key]);
+  } else if (event.key === 'Backspace') {
+    event.preventDefault();
+    byId('undo').click();
+  } else if (event.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
+    event.preventDefault();
+    byId('submit').click();
+  }
+});
+byId('playAgain').onclick = () => {
+  closeEnd();
+  startGame(lastLevel);
+};
+byId('changeLevel').onclick = () => {
+  closeEnd();
+  clearGame();
+  renderPhase('idle', 'A punt per jugar?', 'Trieu la dificultat per començar la partida.');
+};
+
+/* ---------- Tutorial ---------- */
+let tutorial = null;
+function bonusChip(text) {
+  return el('span', {class:'bonus on', textContent:text});
+}
+function quiz(body, question, options, correct, explanation, unlock) {
+  const note = el('p', {class:'feedback'});
+  const row = el('div', {class:'actions'}, options.map((text, i) => el('button', {class:'big', textContent:text, on:{click:event => {
+    if (i === correct) {
+      row.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      event.currentTarget.classList.add('primary');
+      sounds.win();
+      note.textContent = 'Molt bé! ' + explanation;
+      unlock();
+    } else {
+      event.currentTarget.disabled = true;
+      sounds.error();
+      note.textContent = 'No és aquesta. Torneu-ho a provar!';
+    }
+  }}})));
+  body.append(el('p', {}, el('strong', {textContent:question})), row, note);
+}
+function miniEditor(body, hand, unlock, hintText) {
+  let input = [];
+  const expression = el('output', {class:'expression'});
+  const handRow = el('div', {class:'hand'});
+  const note = el('p', {class:'feedback'});
+  const draw = () => {
+    handRow.replaceChildren(...hand.map(n => {
+      const card = cardEl(n, 'button');
+      card.disabled = input.includes(n);
+      card.classList.toggle('used', input.includes(n));
+      card.onclick = () => { input.push(n); draw(); };
+      return card;
+    }));
+    renderExpression(expression, input, '= ?');
+    for (const chip of bonusRow.children) chip.classList.toggle('on', BONUSES.find(b => b.id === chip.dataset.id).test(input));
+  };
+  const bonusRow = el('div', {class:'bonuses'}, BONUSES.map(bonus => {
+    const chip = el('span', {class:'bonus', textContent:bonus.label + ' +' + bonus.points});
+    chip.dataset.id = bonus.id;
+    return chip;
+  }));
+  const keys = el('div', {class:'keys'},
+    ['(', ')', '+', '−', '•', ':'].map(op => el('button', {textContent:op, on:{click:() => { input.push(op); draw(); }}})),
+    el('button', {textContent:'⌫', 'aria-label':'Esborra l’últim element', on:{click:() => { input.pop(); draw(); }}}));
+  const check = el('button', {class:'primary', textContent:'Comprova', on:{click:() => {
+    if (!input.some(isCard)) {
+      note.textContent = 'Primer cliqueu alguna carta.';
+      return;
+    }
+    const result = inspect(input);
+    if (result.value === 15n) {
+      const score = scorePlay(input);
+      note.textContent = 'Correcte! ' + format(input) + ' = 15. ' + describeScore(score) + ' → ' + score.total + ' punts.';
+      sounds.win();
+      const rect = expression.getBoundingClientRect();
+      confetti(rect.left + rect.width / 2, rect.top, 40);
+      unlock(input);
+    } else {
+      sounds.error();
+      note.textContent = result.error ?? 'Dona ' + signed(result.value) + '. Torneu-ho a provar!';
+    }
+  }}});
+  const help = el('button', {textContent:'Una pista', on:{click:() => { note.textContent = hintText; }}});
+  body.append(handRow, expression, bonusRow, keys, el('div', {class:'actions'}, check, help), note);
+  draw();
+}
+const tutorialSteps = [
+  {
+    title:'Benvinguts a +15!',
+    locked:true,
+    render(body, unlock) {
+      const note = el('p', {class:'feedback'});
+      body.append(
+        el('p', {textContent:'Jugareu en parella contra dos robots, en Bit i en Byte. Les cartes van del −15 al +15, i l’objectiu és combinar-ne algunes per obtenir exactament +15.'}),
+        el('p', {}, el('strong', {textContent:'Cliqueu la carta que ja és una jugada tota sola.'})),
+        el('div', {class:'tut-cards'}, [-15, -7, 0, 4, 9, 15].map(n => {
+          const card = cardEl(n, 'button');
+          card.onclick = () => {
+            if (n === 15) {
+              card.classList.add('drawn');
+              sounds.win();
+              note.textContent = 'Exacte! La carta +15 es pot jugar tota sola.';
+              unlock();
+            } else {
+              sounds.error();
+              note.textContent = symbols(n) + ' no és +15. Fixeu-vos també en el signe!';
+            }
+          };
+          return card;
+        })),
+        note);
+    }
+  },
+  {
+    title:'Feu el vostre primer +15',
+    locked:true,
+    render(body, unlock) {
+      const attempts = [
+        {hand:[-3, 4, -5], text:'Intent 1 de 2: feu +15 amb aquestes 3 cartes.', hint:'Pista: multipliqueu les dues cartes negatives. Menys per menys fa més!'},
+        {hand:[7, -1, 2, 5], text:'Intent 2 de 2: ara amb 4 cartes. Necessitareu una multiplicació i una resta.', hint:'Pista: primer multipliqueu +7 • +2, i després resteu-li una carta.'},
+      ];
+      const show = index => {
+        const attempt = attempts[index];
+        body.replaceChildren(
+          el('p', {textContent:'Cliqueu cartes i signes per escriure una operació que doni +15. Cada carta es pot fer servir una sola vegada.'}),
+          el('p', {}, el('strong', {textContent:attempt.text})));
+        const note = el('p', {class:'feedback'});
+        miniEditor(body, attempt.hand, input => {
+          if (!input.some(t => t === '•' || t === ':')) {
+            note.textContent = 'Dona +15, però aquí us toca multiplicar. Torneu-ho a provar fent servir •!';
+            return;
+          }
+          if (index + 1 < attempts.length) {
+            note.textContent = 'Molt bé! Ara el segon intent…';
+            body.querySelectorAll('button').forEach(button => { button.disabled = true; });
+            setTimeout(() => { if (tutorial?.step === 1) show(index + 1); }, 1800);
+          } else unlock();
+        }, attempt.hint);
+        body.append(note);
+      };
+      show(0);
+    }
+  },
+  {
+    title:'Reviseu els robots',
+    locked:true,
+    render(body, unlock) {
+      const expression = el('output', {class:'expression'});
+      renderExpression(expression, [4, '+', 2, '•', 5], '= 15?');
+      body.append(
+        el('p', {textContent:'Quan en Bit i en Byte fan una jugada, vosaltres decidiu si és correcta. Cada encert dona +1 punt (fins a 2 per partida) i cada error en treu 1.'}),
+        expression);
+      quiz(body, 'Aquesta operació dona +15?', ['Sí, dona +15', 'No, és incorrecta'], 1,
+        'Primer es multiplica: 2 • 5 = 10. Després, 4 + 10 = 14. No dona +15!', unlock);
+    }
+  },
+  {
+    title:'I si no es pot?',
+    locked:true,
+    render(body, unlock) {
+      body.append(
+        el('p', {textContent:'Si creieu que no es pot fer +15, premeu «No es pot fer +15». Si teniu 3 cartes o més i no hi havia cap jugada fàcil (de 3 cartes o menys), guanyeu 0,5 punts.'}),
+        el('div', {class:'tut-cards'}, [1, 2, 4].map(n => cardEl(n))));
+      quiz(body, 'Amb aquestes cartes, què feu?', ['Escriure +1 + +2 + +4', 'Prémer «No es pot fer +15»'], 1,
+        'Amb +1, +2 i +4 no hi ha manera d’arribar a +15, així que guanyeu 0,5 punts.', unlock);
+    }
+  },
+  {
+    title:'A jugar!',
+    render(body) {
+      body.append(el('ul', {},
+        el('li', {textContent:'La partida té ' + ROUNDS + ' rondes. Guanya qui tingui més punts al final.'}),
+        el('li', {textContent:'Teniu ' + TURN_SECONDS + ' segons per torn. Des del segon torn, primer robeu una carta.'}),
+        el('li', {textContent:'Com més cartes feu servir, més punts. I hi ha bonificacions: • : +2, potència o arrel +3, parèntesis dobles +3.'}),
+        el('li', {textContent:'Una pista costa 1 punt. Cada 3 operacions incorrectes perdeu 1 punt.'}),
+        el('li', {textContent:'També podeu fer servir el teclat: + − * / ( ) ^, Retrocés per esborrar i Retorn per comprovar.'})),
+        el('p', {}, el('strong', {textContent:'Trieu la dificultat per començar:'})),
+        el('div', {class:'actions'}, LEVELS.map((name, level) =>
+          el('button', {class:'primary big', textContent:name, on:{click:() => { closeTutorial(); startGame(level); }}}))));
+    }
+  },
+];
+function openTutorial() {
+  tutorial = {step:0};
+  byId('tutorial').hidden = false;
+  document.querySelector('main').inert = true;
+  renderTutorial();
+}
+function renderTutorial() {
+  const step = tutorialSteps[tutorial.step];
+  const last = tutorial.step === tutorialSteps.length - 1;
+  const next = byId('tutNext');
+  byId('tutProgress').textContent = 'Tutorial · pas ' + (tutorial.step + 1) + ' de ' + tutorialSteps.length;
+  byId('tutTitle').textContent = step.title;
+  byId('tutSkip').textContent = last ? 'Tanca' : 'Salta el tutorial';
+  next.hidden = last;
+  next.disabled = !!step.locked;
+  const body = byId('tutBody');
+  body.replaceChildren();
+  step.render(body, () => {
+    next.disabled = false;
+    next.focus();
+  });
+  if (!step.locked && !last) next.focus();
+}
+function closeTutorial() {
+  tutorial = null;
+  byId('tutorial').hidden = true;
+  document.querySelector('main').inert = false;
+}
+byId('tutNext').onclick = () => {
+  if (!tutorial || tutorial.step >= tutorialSteps.length - 1) return;
+  tutorial.step++;
+  renderTutorial();
+};
+byId('tutSkip').onclick = closeTutorial;
+byId('openTutorial').onclick = openTutorial;
+
+updateSoundButton();
+renderTable();
+openTutorial();
+</script>
+</body>
+</html>
